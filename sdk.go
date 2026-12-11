@@ -14,7 +14,8 @@ import (
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
-	"k8s.io/apimachinery/pkg/types"
+	k8sjson "k8s.io/apimachinery/pkg/util/json"
+	"k8s.io/client-go/util/retry"
 
 	"sigs.k8s.io/yaml"
 )
@@ -96,7 +97,8 @@ type KratixSDK struct {
 
 //go:generate go tool counterfeiter . ResourceInterface
 type ResourceInterface interface {
-	Patch(ctx context.Context, name string, pt types.PatchType, data []byte, options metav1.PatchOptions, subresources ...string) (*unstructured.Unstructured, error)
+	Get(ctx context.Context, name string, options metav1.GetOptions, subresources ...string) (*unstructured.Unstructured, error)
+	UpdateStatus(ctx context.Context, obj *unstructured.Unstructured, options metav1.UpdateOptions) (*unstructured.Unstructured, error)
 }
 
 // Option configures KratixSDK.
@@ -273,25 +275,88 @@ func (k *KratixSDK) getObjectClient(res Resource) (ResourceInterface, error) {
 
 // PublishStatus takes a Resource and a Status, and then implements the logic to
 // merge the status into the resource and persist it via the Kubernetes API.
+// Conditions are merged by type. Kratix managed conditions (Ready, Reconciling,
+// Stalled) and observedGeneration cannot be published.
 func (k *KratixSDK) PublishStatus(res Resource, incomingStatus Status) error {
+	incoming, err := statusAsPlainJSON(incomingStatus.ToMap())
+	if err != nil {
+		return err
+	}
+	if err := checkForKratixManagedStatus(incoming); err != nil {
+		return err
+	}
+
 	objectClient, err := k.getObjectClient(res)
 	if err != nil {
 		return err
 	}
 
-	patchData := map[string]any{
-		"status": incomingStatus.ToMap(),
+	return retry.RetryOnConflict(retry.DefaultRetry, func() error {
+		return mergeAndUpdateStatus(context.Background(), objectClient, res.GetName(), incoming)
+	})
+}
+
+func statusAsPlainJSON(status map[string]any) (map[string]any, error) {
+	plainStatus := map[string]any{}
+	if status == nil {
+		return plainStatus, nil
 	}
 
-	patchBytes, err := json.Marshal(patchData)
+	statusJSON, err := json.Marshal(status)
 	if err != nil {
-		return fmt.Errorf("failed to marshal status patch: %w", err)
+		return nil, fmt.Errorf("failed to marshal status: %w", err)
+	}
+	if err := k8sjson.Unmarshal(statusJSON, &plainStatus); err != nil {
+		return nil, fmt.Errorf("failed to unmarshal status: %w", err)
+	}
+	return plainStatus, nil
+}
+
+func checkForKratixManagedStatus(incoming map[string]any) error {
+	if _, found := incoming["observedGeneration"]; found {
+		return fmt.Errorf("'observedGeneration' is a kratix managed status field that cannot be updated via workflows; " +
+			"remove 'observedGeneration' from the status passed to PublishStatus")
 	}
 
-	if _, err = objectClient.Patch(context.Background(), res.GetName(), types.MergePatchType, patchBytes, metav1.PatchOptions{}, "status"); err != nil {
-		return fmt.Errorf("failed to patch status: %w", err)
+	for _, conditionType := range []string{"Ready", "Reconciling", "Stalled"} {
+		if hasCondition(incoming, conditionType) {
+			return fmt.Errorf("'%s' is a kratix managed condition that cannot be updated via workflows; "+
+				"remove it from the status passed to PublishStatus", conditionType)
+		}
+	}
+	return nil
+}
+
+func hasCondition(status map[string]any, conditionType string) bool {
+	conditions, _ := status["conditions"].([]any)
+	for _, condition := range conditions {
+		if object, ok := condition.(map[string]any); ok && object["type"] == conditionType {
+			return true
+		}
+	}
+	return false
+}
+
+func mergeAndUpdateStatus(ctx context.Context, objectClient ResourceInterface, name string, incoming map[string]any) error {
+	existingObject, err := objectClient.Get(ctx, name, metav1.GetOptions{})
+	if err != nil {
+		return fmt.Errorf("failed to get object: %w", err)
 	}
 
+	existingStatus, found := existingObject.Object["status"].(map[string]any)
+	if !found {
+		existingStatus = map[string]any{}
+	}
+
+	mergedStatus, err := mergeStatuses(existingStatus, incoming)
+	if err != nil {
+		return err
+	}
+	existingObject.Object["status"] = mergedStatus
+
+	if _, err := objectClient.UpdateStatus(ctx, existingObject, metav1.UpdateOptions{}); err != nil {
+		return fmt.Errorf("failed to update status: %w", err)
+	}
 	return nil
 }
 
