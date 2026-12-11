@@ -8,25 +8,37 @@ import (
 	kratix "github.com/syntasso/kratix-go"
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
-	"k8s.io/apimachinery/pkg/types"
 )
 
 type FakeResourceInterface struct {
-	PatchStub        func(context.Context, string, types.PatchType, []byte, v1.PatchOptions, ...string) (*unstructured.Unstructured, error)
-	patchMutex       sync.RWMutex
-	patchArgsForCall []struct {
+	GetStub        func(context.Context, string, v1.GetOptions, ...string) (*unstructured.Unstructured, error)
+	getMutex       sync.RWMutex
+	getArgsForCall []struct {
 		arg1 context.Context
 		arg2 string
-		arg3 types.PatchType
-		arg4 []byte
-		arg5 v1.PatchOptions
-		arg6 []string
+		arg3 v1.GetOptions
+		arg4 []string
 	}
-	patchReturns struct {
+	getReturns struct {
 		result1 *unstructured.Unstructured
 		result2 error
 	}
-	patchReturnsOnCall map[int]struct {
+	getReturnsOnCall map[int]struct {
+		result1 *unstructured.Unstructured
+		result2 error
+	}
+	UpdateStatusStub        func(context.Context, *unstructured.Unstructured, v1.UpdateOptions) (*unstructured.Unstructured, error)
+	updateStatusMutex       sync.RWMutex
+	updateStatusArgsForCall []struct {
+		arg1 context.Context
+		arg2 *unstructured.Unstructured
+		arg3 v1.UpdateOptions
+	}
+	updateStatusReturns struct {
+		result1 *unstructured.Unstructured
+		result2 error
+	}
+	updateStatusReturnsOnCall map[int]struct {
 		result1 *unstructured.Unstructured
 		result2 error
 	}
@@ -34,28 +46,21 @@ type FakeResourceInterface struct {
 	invocationsMutex sync.RWMutex
 }
 
-func (fake *FakeResourceInterface) Patch(arg1 context.Context, arg2 string, arg3 types.PatchType, arg4 []byte, arg5 v1.PatchOptions, arg6 ...string) (*unstructured.Unstructured, error) {
-	var arg4Copy []byte
-	if arg4 != nil {
-		arg4Copy = make([]byte, len(arg4))
-		copy(arg4Copy, arg4)
-	}
-	fake.patchMutex.Lock()
-	ret, specificReturn := fake.patchReturnsOnCall[len(fake.patchArgsForCall)]
-	fake.patchArgsForCall = append(fake.patchArgsForCall, struct {
+func (fake *FakeResourceInterface) Get(arg1 context.Context, arg2 string, arg3 v1.GetOptions, arg4 ...string) (*unstructured.Unstructured, error) {
+	fake.getMutex.Lock()
+	ret, specificReturn := fake.getReturnsOnCall[len(fake.getArgsForCall)]
+	fake.getArgsForCall = append(fake.getArgsForCall, struct {
 		arg1 context.Context
 		arg2 string
-		arg3 types.PatchType
-		arg4 []byte
-		arg5 v1.PatchOptions
-		arg6 []string
-	}{arg1, arg2, arg3, arg4Copy, arg5, arg6})
-	stub := fake.PatchStub
-	fakeReturns := fake.patchReturns
-	fake.recordInvocation("Patch", []interface{}{arg1, arg2, arg3, arg4Copy, arg5, arg6})
-	fake.patchMutex.Unlock()
+		arg3 v1.GetOptions
+		arg4 []string
+	}{arg1, arg2, arg3, arg4})
+	stub := fake.GetStub
+	fakeReturns := fake.getReturns
+	fake.recordInvocation("Get", []interface{}{arg1, arg2, arg3, arg4})
+	fake.getMutex.Unlock()
 	if stub != nil {
-		return stub(arg1, arg2, arg3, arg4, arg5, arg6...)
+		return stub(arg1, arg2, arg3, arg4...)
 	}
 	if specificReturn {
 		return ret.result1, ret.result2
@@ -63,46 +68,112 @@ func (fake *FakeResourceInterface) Patch(arg1 context.Context, arg2 string, arg3
 	return fakeReturns.result1, fakeReturns.result2
 }
 
-func (fake *FakeResourceInterface) PatchCallCount() int {
-	fake.patchMutex.RLock()
-	defer fake.patchMutex.RUnlock()
-	return len(fake.patchArgsForCall)
+func (fake *FakeResourceInterface) GetCallCount() int {
+	fake.getMutex.RLock()
+	defer fake.getMutex.RUnlock()
+	return len(fake.getArgsForCall)
 }
 
-func (fake *FakeResourceInterface) PatchCalls(stub func(context.Context, string, types.PatchType, []byte, v1.PatchOptions, ...string) (*unstructured.Unstructured, error)) {
-	fake.patchMutex.Lock()
-	defer fake.patchMutex.Unlock()
-	fake.PatchStub = stub
+func (fake *FakeResourceInterface) GetCalls(stub func(context.Context, string, v1.GetOptions, ...string) (*unstructured.Unstructured, error)) {
+	fake.getMutex.Lock()
+	defer fake.getMutex.Unlock()
+	fake.GetStub = stub
 }
 
-func (fake *FakeResourceInterface) PatchArgsForCall(i int) (context.Context, string, types.PatchType, []byte, v1.PatchOptions, []string) {
-	fake.patchMutex.RLock()
-	defer fake.patchMutex.RUnlock()
-	argsForCall := fake.patchArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2, argsForCall.arg3, argsForCall.arg4, argsForCall.arg5, argsForCall.arg6
+func (fake *FakeResourceInterface) GetArgsForCall(i int) (context.Context, string, v1.GetOptions, []string) {
+	fake.getMutex.RLock()
+	defer fake.getMutex.RUnlock()
+	argsForCall := fake.getArgsForCall[i]
+	return argsForCall.arg1, argsForCall.arg2, argsForCall.arg3, argsForCall.arg4
 }
 
-func (fake *FakeResourceInterface) PatchReturns(result1 *unstructured.Unstructured, result2 error) {
-	fake.patchMutex.Lock()
-	defer fake.patchMutex.Unlock()
-	fake.PatchStub = nil
-	fake.patchReturns = struct {
+func (fake *FakeResourceInterface) GetReturns(result1 *unstructured.Unstructured, result2 error) {
+	fake.getMutex.Lock()
+	defer fake.getMutex.Unlock()
+	fake.GetStub = nil
+	fake.getReturns = struct {
 		result1 *unstructured.Unstructured
 		result2 error
 	}{result1, result2}
 }
 
-func (fake *FakeResourceInterface) PatchReturnsOnCall(i int, result1 *unstructured.Unstructured, result2 error) {
-	fake.patchMutex.Lock()
-	defer fake.patchMutex.Unlock()
-	fake.PatchStub = nil
-	if fake.patchReturnsOnCall == nil {
-		fake.patchReturnsOnCall = make(map[int]struct {
+func (fake *FakeResourceInterface) GetReturnsOnCall(i int, result1 *unstructured.Unstructured, result2 error) {
+	fake.getMutex.Lock()
+	defer fake.getMutex.Unlock()
+	fake.GetStub = nil
+	if fake.getReturnsOnCall == nil {
+		fake.getReturnsOnCall = make(map[int]struct {
 			result1 *unstructured.Unstructured
 			result2 error
 		})
 	}
-	fake.patchReturnsOnCall[i] = struct {
+	fake.getReturnsOnCall[i] = struct {
+		result1 *unstructured.Unstructured
+		result2 error
+	}{result1, result2}
+}
+
+func (fake *FakeResourceInterface) UpdateStatus(arg1 context.Context, arg2 *unstructured.Unstructured, arg3 v1.UpdateOptions) (*unstructured.Unstructured, error) {
+	fake.updateStatusMutex.Lock()
+	ret, specificReturn := fake.updateStatusReturnsOnCall[len(fake.updateStatusArgsForCall)]
+	fake.updateStatusArgsForCall = append(fake.updateStatusArgsForCall, struct {
+		arg1 context.Context
+		arg2 *unstructured.Unstructured
+		arg3 v1.UpdateOptions
+	}{arg1, arg2, arg3})
+	stub := fake.UpdateStatusStub
+	fakeReturns := fake.updateStatusReturns
+	fake.recordInvocation("UpdateStatus", []interface{}{arg1, arg2, arg3})
+	fake.updateStatusMutex.Unlock()
+	if stub != nil {
+		return stub(arg1, arg2, arg3)
+	}
+	if specificReturn {
+		return ret.result1, ret.result2
+	}
+	return fakeReturns.result1, fakeReturns.result2
+}
+
+func (fake *FakeResourceInterface) UpdateStatusCallCount() int {
+	fake.updateStatusMutex.RLock()
+	defer fake.updateStatusMutex.RUnlock()
+	return len(fake.updateStatusArgsForCall)
+}
+
+func (fake *FakeResourceInterface) UpdateStatusCalls(stub func(context.Context, *unstructured.Unstructured, v1.UpdateOptions) (*unstructured.Unstructured, error)) {
+	fake.updateStatusMutex.Lock()
+	defer fake.updateStatusMutex.Unlock()
+	fake.UpdateStatusStub = stub
+}
+
+func (fake *FakeResourceInterface) UpdateStatusArgsForCall(i int) (context.Context, *unstructured.Unstructured, v1.UpdateOptions) {
+	fake.updateStatusMutex.RLock()
+	defer fake.updateStatusMutex.RUnlock()
+	argsForCall := fake.updateStatusArgsForCall[i]
+	return argsForCall.arg1, argsForCall.arg2, argsForCall.arg3
+}
+
+func (fake *FakeResourceInterface) UpdateStatusReturns(result1 *unstructured.Unstructured, result2 error) {
+	fake.updateStatusMutex.Lock()
+	defer fake.updateStatusMutex.Unlock()
+	fake.UpdateStatusStub = nil
+	fake.updateStatusReturns = struct {
+		result1 *unstructured.Unstructured
+		result2 error
+	}{result1, result2}
+}
+
+func (fake *FakeResourceInterface) UpdateStatusReturnsOnCall(i int, result1 *unstructured.Unstructured, result2 error) {
+	fake.updateStatusMutex.Lock()
+	defer fake.updateStatusMutex.Unlock()
+	fake.UpdateStatusStub = nil
+	if fake.updateStatusReturnsOnCall == nil {
+		fake.updateStatusReturnsOnCall = make(map[int]struct {
+			result1 *unstructured.Unstructured
+			result2 error
+		})
+	}
+	fake.updateStatusReturnsOnCall[i] = struct {
 		result1 *unstructured.Unstructured
 		result2 error
 	}{result1, result2}
