@@ -318,36 +318,21 @@ var _ = Describe("E2E Tests", func() {
 			Expect(mockObjectClient.UpdateStatusCallCount()).To(Equal(2))
 		})
 
-		It("returns an error and writes nothing when the status has a Ready condition", func() {
-			status := kratix.NewStatusFromMap(map[string]any{
-				"conditions": []any{
-					map[string]any{"type": "Ready", "status": "False", "reason": "Broken"},
-				},
-			})
+		DescribeTable("returns an error and writes nothing when the status has a Kratix managed condition",
+			func(conditionType string) {
+				status := kratix.NewStatusFromMap(map[string]any{
+					"conditions": []any{map[string]any{"type": conditionType, "status": "True"}},
+				})
 
-			Expect(sdk.PublishStatus(resource, status)).To(MatchError(
-				"'Ready' is a kratix managed condition that cannot be updated via workflows; " +
-					"remove it from the status passed to PublishStatus"))
-			Expect(mockObjectClient.UpdateStatusCallCount()).To(Equal(0))
-		})
-
-		It("returns an error when the status has a Reconciling condition", func() {
-			status := kratix.NewStatusFromMap(map[string]any{
-				"conditions": []any{map[string]any{"type": "Reconciling", "status": "True"}},
-			})
-
-			Expect(sdk.PublishStatus(resource, status)).To(MatchError(ContainSubstring("'Reconciling' is a kratix managed condition")))
-			Expect(mockObjectClient.UpdateStatusCallCount()).To(Equal(0))
-		})
-
-		It("returns an error when the status has a Stalled condition", func() {
-			status := kratix.NewStatusFromMap(map[string]any{
-				"conditions": []any{map[string]any{"type": "Stalled", "status": "True"}},
-			})
-
-			Expect(sdk.PublishStatus(resource, status)).To(MatchError(ContainSubstring("'Stalled' is a kratix managed condition")))
-			Expect(mockObjectClient.UpdateStatusCallCount()).To(Equal(0))
-		})
+				Expect(sdk.PublishStatus(resource, status)).To(MatchError(
+					"'" + conditionType + "' is a kratix managed condition that cannot be updated via workflows; " +
+						"remove it from the status passed to PublishStatus"))
+				Expect(mockObjectClient.UpdateStatusCallCount()).To(Equal(0))
+			},
+			Entry("Ready", "Ready"),
+			Entry("Reconciling", "Reconciling"),
+			Entry("Stalled", "Stalled"),
+		)
 
 		It("returns an error when a Ready condition is passed in a typed slice", func() {
 			status := kratix.NewStatusFromMap(map[string]any{
