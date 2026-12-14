@@ -140,6 +140,8 @@ func main() {
 - **`WriteStatus(status)`**: Write status to `/kratix/metadata/status.yaml`
 - **`WriteDestinationSelectors(selectors)`**: Write destination selectors to `/kratix/metadata/destination-selectors.yaml`
 - **`PublishStatus(resource, status)`**: Update the resource status in Kubernetes
+  - Conditions are merged by `type`. Conditions you do not send are kept.
+  - Kratix owns the `Ready`, `Reconciling` and `Stalled` conditions and `observedGeneration`. `PublishStatus` returns an error if the status contains any of them.
 
 ## Development
 
