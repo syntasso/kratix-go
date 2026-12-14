@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.0](https://github.com/syntasso/kratix-go/compare/v0.3.0...v1.0.0) (2026-12-14)
+
+
+### ⚠ BREAKING CHANGES
+
+* ResourceInterface now needs Get and UpdateStatus instead of Patch, and PublishStatus errors on the fields above.
+
+### Bug Fixes
+
+* build the system test pipeline with Go 1.25 ([7a22726](https://github.com/syntasso/kratix-go/commit/7a227263d6ebc82786c45ddf65e3039f62b955ac))
+* keep Kratix's conditions in PublishStatus and refuse fields Kratix owns ([#27](https://github.com/syntasso/kratix-go/issues/27)) ([9069cfb](https://github.com/syntasso/kratix-go/commit/9069cfb212daa45025d67f4ce9e1bf31223ef7fb))
+
 ## [0.3.0](https://github.com/syntasso/kratix-go/compare/v0.2.0...v0.3.0) (2026-04-01)
 
 
